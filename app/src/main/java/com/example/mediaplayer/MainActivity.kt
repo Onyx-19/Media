@@ -1,17 +1,33 @@
 package com.example.mediaplayer
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.mediaplayer.ui.theme.MediaPlayerTheme
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import android.Manifest
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.ui.unit.dp
+import org.w3c.dom.Text
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,10 +36,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             MediaPlayerTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                      PantallaPermiso(Modifier.padding(innerPadding))
+//                    Greeting(
+//                        name = "Android",
+//                        modifier = Modifier.padding(innerPadding)
+//                    )
                 }
             }
         }
@@ -43,5 +60,49 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 fun GreetingPreview() {
     MediaPlayerTheme {
         Greeting("Android")
+    }
+}
+
+@Composable
+fun PantallaPermiso (modifier: Modifier = Modifier){
+    val context = LocalContext.current;
+    val permiso = if(Build.VERSION.SDK_INT >= 33) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+    var concedido by remember {
+        mutableStateOf(context.checkSelfPermission(permiso)
+            == PackageManager.PERMISSION_GRANTED)
+    }
+    val solicitar = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido = it }
+
+    LaunchedEffect(Unit) {
+        if (!concedido) solicitar.launch(permiso)
+    }
+
+    Column(modifier = modifier
+        .fillMaxSize()
+        .padding(10.dp)) {
+
+        Text(
+            if (concedido) {
+                "Permiso concedido"
+            }
+            else {
+                "Falta el permiso de audio"
+            }
+        )
+
+        if(!concedido) {
+            Button(onClick = {
+                solicitar.launch(permiso)
+            }) {
+                Text("Permitir acceso")
+            }
+        }
     }
 }
