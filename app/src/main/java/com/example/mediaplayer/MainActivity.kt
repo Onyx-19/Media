@@ -25,9 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.ui.unit.dp
-import org.w3c.dom.Text
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,10 +38,6 @@ class MainActivity : ComponentActivity() {
             MediaPlayerTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                       PantallaPermiso(Modifier.padding(innerPadding))
-//                    Greeting(
-//                        name = "Android",
-//                        modifier = Modifier.padding(innerPadding)
-//                    )
                 }
             }
         }
@@ -88,21 +85,26 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
         .fillMaxSize()
         .padding(10.dp)) {
 
-        Text(
-            if (concedido) {
-                "Permiso concedido"
-            }
-            else {
-                "Falta el permiso de audio"
-            }
-        )
-
-        if(!concedido) {
+        if (concedido) {
+            ListaCanciones(canciones = canciones)
+        }else {
+            Text ("Falta el permiso de audio")
             Button(onClick = {
                 solicitar.launch(permiso)
             }) {
                 Text("Permitir acceso")
             }
+        }
+    }
+}
+
+val canciones = List(50) { "Canción ${it + 1}" }
+
+@Composable
+fun ListaCanciones(canciones: List<String>) {
+    LazyColumn {
+        items(canciones){ cancion ->
+            Text(cancion)
         }
     }
 }
