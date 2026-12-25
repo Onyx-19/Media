@@ -24,6 +24,8 @@ import com.example.mediaplayer.ui.theme.MediaPlayerTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
+import android.content.Context
+import android.provider.MediaStore
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -86,7 +88,9 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
         .padding(10.dp)) {
 
         if (concedido) {
-            ListaCanciones(canciones = canciones)
+            val canciones = remember { leerCanciones(context) }
+            ListaCanciones(canciones)
+
         }else {
             Text ("Falta el permiso de audio")
             Button(onClick = {
@@ -97,9 +101,6 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
         }
     }
 }
-
-val canciones = List(50) { "Canción ${it + 1}" }
-
 @Composable
 fun ListaCanciones(canciones: List<String>) {
     LazyColumn {
@@ -107,4 +108,21 @@ fun ListaCanciones(canciones: List<String>) {
             Text(cancion)
         }
     }
+}
+
+fun leerCanciones(context: Context): List<String>{
+    val titulos = mutableListOf<String>()
+
+    context.contentResolver.query(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        arrayOf(MediaStore.Audio.Media.TITLE),
+        null, null, null
+
+    )?.use { cursor ->
+        while (cursor.moveToNext()){
+            val titulo = cursor.getString(0)
+            titulos.add(titulo)
+        }
+    }
+    return titulos
 }
