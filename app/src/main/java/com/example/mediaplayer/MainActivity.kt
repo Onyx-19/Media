@@ -24,13 +24,18 @@ import com.example.mediaplayer.ui.theme.MediaPlayerTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
+import android.media.MediaPlayer
 import android.provider.MediaStore
+import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.ui.unit.dp
+import com.example.mediaplayer.data.Cancion
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,28 +106,50 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
         }
     }
 }
+
 @Composable
-fun ListaCanciones(canciones: List<String>) {
+fun ListaCanciones(canciones: List<Cancion>) {
+    val context = LocalContext.current
     LazyColumn {
         items(canciones){ cancion ->
-            Text(cancion)
+            Text(cancion.titulo,
+                modifier =
+                    Modifier.clickable{
+                        Log.d("Musica", "${cancion.id}, ${cancion.titulo}")
+                        reproduccion(context, cancion)
+                    }
+                        .padding(12.dp)
+            )
         }
     }
 }
 
-fun leerCanciones(context: Context): List<String>{
-    val titulos = mutableListOf<String>()
+fun leerCanciones(context: Context): List<Cancion>{
+    val canciones = mutableListOf<Cancion>()
 
     context.contentResolver.query(
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-        arrayOf(MediaStore.Audio.Media.TITLE),
+        arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE
+        ),
         null, null, null
 
     )?.use { cursor ->
         while (cursor.moveToNext()){
-            val titulo = cursor.getString(0)
-            titulos.add(titulo)
+            val id = cursor.getLong(0)
+            val titulo = cursor.getString(1)
+            val cancion = Cancion (id, titulo)
+            canciones.add(cancion)
         }
     }
-    return titulos
+    return canciones
+}
+
+fun reproduccion (context: Context, cancion: Cancion){
+    val uri = ContentUris.withAppendedId(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cancion.id
+    )
+    val reproducir = MediaPlayer.create(context, uri)
+    reproducir?.start()
 }
