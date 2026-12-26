@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.Cancion
 
@@ -113,15 +114,26 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
 @Composable
 fun ListaCanciones(canciones: List<Cancion>) {
     val context = LocalContext.current
+    var seleccionada by remember { mutableStateOf<Long?>(null) }
     LazyColumn {
         items(canciones){ cancion ->
-            Text(cancion.titulo,
+            Text(
+                cancion.titulo,
                 modifier =
-                    Modifier.clickable{
-                        Log.d("Musica", "${cancion.id}, ${cancion.titulo}")
-                        reproduccion(context, cancion)
+                    Modifier
+                        .clickable{
+                            Log.d("Musica", "${cancion.id}, ${cancion.titulo}")
+                            reproduccion(context, cancion)
+                            seleccionada = cancion.id
+                        }
+                        .padding(12.dp),
+                fontWeight = (
+                    if (seleccionada == cancion.id) {
+                        FontWeight.ExtraBold
+                    } else {
+                        FontWeight.Normal
                     }
-                        .padding(12.dp)
+                )
             )
         }
     }
