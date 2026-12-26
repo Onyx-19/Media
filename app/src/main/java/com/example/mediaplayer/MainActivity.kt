@@ -67,6 +67,9 @@ fun GreetingPreview() {
     }
 }
 
+private var reproducir: MediaPlayer? = null
+private var idActual: Long? = null
+
 @Composable
 fun PantallaPermiso (modifier: Modifier = Modifier){
     val context = LocalContext.current;
@@ -150,6 +153,18 @@ fun reproduccion (context: Context, cancion: Cancion){
     val uri = ContentUris.withAppendedId(
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cancion.id
     )
-    val reproducir = MediaPlayer.create(context, uri)
-    reproducir?.start()
+
+    if (idActual != cancion.id){
+        reproducir?.release()
+        reproducir = MediaPlayer.create(context, uri)
+        reproducir?.start()
+
+        idActual = cancion.id
+    } else {
+        if (reproducir?.isPlaying == true){
+            reproducir?.pause()
+        } else {
+            reproducir?.start()
+        }
+    }
 }
