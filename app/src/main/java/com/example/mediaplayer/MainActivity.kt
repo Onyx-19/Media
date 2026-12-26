@@ -27,6 +27,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.media.MediaPlayer
+import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.foundation.clickable
@@ -37,6 +38,9 @@ import androidx.compose.material3.Button
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.Cancion
+import com.kyant.taglib.TagLib
+import kotlinx.coroutines.joinAll
+import kotlin.math.log
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,7 +126,7 @@ fun ListaCanciones(canciones: List<Cancion>) {
                 modifier =
                     Modifier
                         .clickable{
-                            Log.d("Musica", "${cancion.id}, ${cancion.titulo}")
+                            Log.d("Musica", "${cancion.id}, ${cancion.titulo}, ${cancion.artista}")
                             reproduccion(context, cancion)
                             seleccionada = cancion.id
                         }
@@ -146,7 +150,8 @@ fun leerCanciones(context: Context): List<Cancion>{
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
         arrayOf(
             MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST
         ),
         null, null, null
 
@@ -154,7 +159,8 @@ fun leerCanciones(context: Context): List<Cancion>{
         while (cursor.moveToNext()){
             val id = cursor.getLong(0)
             val titulo = cursor.getString(1)
-            val cancion = Cancion (id, titulo)
+            val artista = cursor.getString(2)
+            val cancion = Cancion (id, titulo, artista)
             canciones.add(cancion)
         }
     }
@@ -170,7 +176,7 @@ fun reproduccion (context: Context, cancion: Cancion){
         reproducir?.release()
         reproducir = MediaPlayer.create(context, uri)
         reproducir?.start()
-
+        leerArtistas(context, uri)
         idActual = cancion.id
     } else {
         if (reproducir?.isPlaying == true){
@@ -178,5 +184,14 @@ fun reproduccion (context: Context, cancion: Cancion){
         } else {
             reproducir?.start()
         }
+    }
+}
+
+fun leerArtistas(context: Context, uri: Uri) {
+    context.contentResolver.openFileDescriptor(uri, "r")?.use { archivo ->
+        val metadata = TagLib.getMetadata(archivo.dup().detachFd())
+        val artistas = metadata?.propertyMap?.get("ARTIST")
+
+        Log.d("ARTISTAS: ", "${artistas?.joinToString (";" )}")
     }
 }
