@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.Cancion
 import com.kyant.taglib.TagLib
 import kotlinx.coroutines.joinAll
+import java.util.stream.Collectors
 import kotlin.math.log
 
 class MainActivity : ComponentActivity() {
@@ -172,6 +173,9 @@ fun reproduccion (context: Context, cancion: Cancion){
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cancion.id
     )
 
+    val artistas = leerArtistas(context, uri)
+    Log.d("Artistas: ", "$artistas")
+
     if (idActual != cancion.id){
         reproducir?.release()
         reproducir = MediaPlayer.create(context, uri)
@@ -187,11 +191,11 @@ fun reproduccion (context: Context, cancion: Cancion){
     }
 }
 
-fun leerArtistas(context: Context, uri: Uri) {
-    context.contentResolver.openFileDescriptor(uri, "r")?.use { archivo ->
+fun leerArtistas(context: Context, uri: Uri): List<String> {
+    return context.contentResolver.openFileDescriptor(uri, "r")?.use { archivo ->
         val metadata = TagLib.getMetadata(archivo.dup().detachFd())
         val artistas = metadata?.propertyMap?.get("ARTIST")
 
-        Log.d("ARTISTAS: ", "${artistas?.joinToString (";" )}")
-    }
+        artistas?.toList()
+    }?:emptyList()
 }
