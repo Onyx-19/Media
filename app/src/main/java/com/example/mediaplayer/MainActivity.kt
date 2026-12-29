@@ -122,24 +122,29 @@ fun ListaCanciones(canciones: List<Cancion>) {
     var seleccionada by remember { mutableStateOf<Long?>(null) }
     LazyColumn {
         items(canciones){ cancion ->
-            Text(
-                cancion.titulo,
+            Column(
                 modifier =
                     Modifier
                         .clickable{
-                            Log.d("Musica", "${cancion.id}, ${cancion.titulo}, ${cancion.artista}")
                             reproduccion(context, cancion)
                             seleccionada = cancion.id
                         }
                         .padding(12.dp),
-                fontWeight = (
-                    if (seleccionada == cancion.id) {
-                        FontWeight.ExtraBold
-                    } else {
-                        FontWeight.Normal
-                    }
+            ) {
+                Text(
+                    cancion.titulo,
+                    fontWeight = (
+                        if (seleccionada == cancion.id) {
+                            FontWeight.ExtraBold
+                        } else {
+                            FontWeight.Normal
+                        }
+                    )
                 )
-            )
+                Text(
+                    cancion.artistas.joinToString(", ")
+                )
+            }
         }
     }
 }
@@ -151,8 +156,7 @@ fun leerCanciones(context: Context): List<Cancion>{
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
         arrayOf(
             MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST
+            MediaStore.Audio.Media.TITLE
         ),
         null, null, null
 
@@ -160,8 +164,12 @@ fun leerCanciones(context: Context): List<Cancion>{
         while (cursor.moveToNext()){
             val id = cursor.getLong(0)
             val titulo = cursor.getString(1)
-            val artista = cursor.getString(2)
-            val cancion = Cancion (id, titulo, artista)
+            val uri = ContentUris.withAppendedId(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
+            )
+            val artistas = leerArtistas(context, uri)
+
+            val cancion = Cancion (id, titulo, artistas)
             canciones.add(cancion)
         }
     }
@@ -173,8 +181,8 @@ fun reproduccion (context: Context, cancion: Cancion){
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cancion.id
     )
 
-    val artistas = leerArtistas(context, uri)
-    Log.d("Artistas: ", "$artistas")
+//    val artistas = leerArtistas(context, uri)
+//    Log.d("Artistas: ", "$artistas")
 
     if (idActual != cancion.id){
         reproducir?.release()
