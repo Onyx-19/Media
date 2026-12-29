@@ -177,9 +177,10 @@ fun leerCanciones(context: Context): List<Cancion>{
             val uri = ContentUris.withAppendedId(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
             )
-            val artistas = leerArtistas(context, uri)
+//            val artistas = leerArtistas(context, uri)
 
-            val cancion = Cancion (id, titulo, artistas)
+//            val cancion = Cancion (id, titulo, artistas)
+            val cancion = Cancion (id, titulo, emptyList())
             canciones.add(cancion)
         }
     }
