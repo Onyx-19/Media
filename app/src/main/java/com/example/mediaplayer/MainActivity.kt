@@ -35,11 +35,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.Cancion
 import com.kyant.taglib.TagLib
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.withContext
 import java.util.stream.Collectors
 import kotlin.math.log
 
@@ -102,8 +105,15 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
         .padding(10.dp)) {
 
         if (concedido) {
-            val canciones = remember { leerCanciones(context) }
-            ListaCanciones(canciones)
+            val canciones by produceState<List<Cancion>?>(initialValue = null) {
+                value = withContext(Dispatchers.IO) { leerCanciones(context) }
+            }
+            val lista = canciones
+            if (lista == null) {
+                Text("Cargando temas")
+            } else {
+                ListaCanciones(lista)
+            }
 
         }else {
             Text ("Falta el permiso de audio")
