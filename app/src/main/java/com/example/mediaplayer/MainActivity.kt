@@ -38,7 +38,9 @@ import androidx.compose.material3.Button
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mediaplayer.data.AppDataBase
 import com.example.mediaplayer.data.Cancion
+import com.example.mediaplayer.data.CancionEntity
 import com.kyant.taglib.TagLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
@@ -106,7 +108,7 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
 
         if (concedido) {
             val canciones by produceState<List<Cancion>?>(initialValue = null) {
-                value = withContext(Dispatchers.IO) { leerCanciones(context) }
+                value = withContext(Dispatchers.IO) { cargaCanciones(context) }
             }
             val lista = canciones
             if (lista == null) {
@@ -166,7 +168,8 @@ fun leerCanciones(context: Context): List<Cancion>{
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
         arrayOf(
             MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.DATE_MODIFIED
         ),
         null, null, null
 
@@ -177,23 +180,35 @@ fun leerCanciones(context: Context): List<Cancion>{
             val uri = ContentUris.withAppendedId(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
             )
-//            val artistas = leerArtistas(context, uri)
+            val artistas = leerArtistas(context, uri)
+            val fechaModificacion = cursor.getLong(2)
 
-//            val cancion = Cancion (id, titulo, artistas)
-            val cancion = Cancion (id, titulo, emptyList())
+            val cancion = Cancion (id, titulo, artistas, fechaModificacion)
             canciones.add(cancion)
         }
     }
     return canciones
 }
 
+suspend fun cargaCanciones (context: Context): List<Cancion> {
+    val dao = AppDataBase.obtener(context).cancionDao()
+
+    if(dao.obtenerTodas().isEmpty()) {
+        val nuevas = leerCanciones(context).map {
+            CancionEntity(it.id, it.titulo, it.artistas.joinToString (";"), it.fechaModificacion)
+        }
+        dao.guardar(nuevas)
+    }
+
+    return dao.obtenerTodas().map {
+        Cancion(it.id, it.titulo, it.artistas.split(";"), it.fechaModificacion)
+    }
+}
+
 fun reproduccion (context: Context, cancion: Cancion){
     val uri = ContentUris.withAppendedId(
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cancion.id
     )
-
-//    val artistas = leerArtistas(context, uri)
-//    Log.d("Artistas: ", "$artistas")
 
     if (idActual != cancion.id){
         reproducir?.release()
