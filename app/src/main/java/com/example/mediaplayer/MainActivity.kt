@@ -1,52 +1,47 @@
 package com.example.mediaplayer
 
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.mediaplayer.ui.theme.MediaPlayerTheme
-
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import android.Manifest
-import android.content.ContentUris
-import android.content.Context
-import android.media.MediaPlayer
-import android.net.Uri
-import android.provider.MediaStore
-import android.util.Log
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.AppDataBase
 import com.example.mediaplayer.data.Cancion
 import com.example.mediaplayer.data.CancionEntity
+import com.example.mediaplayer.ui.theme.MediaPlayerTheme
 import com.kyant.taglib.TagLib
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
-import java.util.stream.Collectors
-import kotlin.math.log
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,22 +54,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MediaPlayerTheme {
-        Greeting("Android")
     }
 }
 
@@ -137,6 +116,7 @@ fun ListaCanciones(canciones: List<Cancion>) {
             Column(
                 modifier =
                     Modifier
+                        .fillMaxWidth()
                         .clickable{
                             reproduccion(context, cancion)
                             seleccionada = cancion.id
@@ -161,7 +141,7 @@ fun ListaCanciones(canciones: List<Cancion>) {
     }
 }
 
-fun leerCanciones(context: Context): List<Cancion>{
+fun leerCanciones(context: Context, guardadas: Map<Long, CancionEntity>): List<Cancion>{
     val canciones = mutableListOf<Cancion>()
 
     context.contentResolver.query(
@@ -171,17 +151,23 @@ fun leerCanciones(context: Context): List<Cancion>{
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.DATE_MODIFIED
         ),
-        null, null, null
+        "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, null
 
     )?.use { cursor ->
-        while (cursor.moveToNext()){
+        while (cursor.moveToNext()) {
             val id = cursor.getLong(0)
             val titulo = cursor.getString(1)
+            val anterior = guardadas[id]
             val uri = ContentUris.withAppendedId(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
             )
-            val artistas = leerArtistas(context, uri)
             val fechaModificacion = cursor.getLong(2)
+
+            val artistas = if (anterior != null && anterior.fechaModificacion == fechaModificacion ) {
+                anterior.artistas.split(";").filter { it.isNotEmpty() }
+            } else {
+                leerArtistas(context, uri)
+            }
 
             val cancion = Cancion (id, titulo, artistas, fechaModificacion)
             canciones.add(cancion)
@@ -192,17 +178,15 @@ fun leerCanciones(context: Context): List<Cancion>{
 
 suspend fun cargaCanciones (context: Context): List<Cancion> {
     val dao = AppDataBase.obtener(context).cancionDao()
+    val guardadas = dao.obtenerTodas().associateBy { it.id }
 
-    if(dao.obtenerTodas().isEmpty()) {
-        val nuevas = leerCanciones(context).map {
-            CancionEntity(it.id, it.titulo, it.artistas.joinToString (";"), it.fechaModificacion)
-        }
-        dao.guardar(nuevas)
-    }
+    val canciones = leerCanciones(context, guardadas)
 
-    return dao.obtenerTodas().map {
-        Cancion(it.id, it.titulo, it.artistas.split(";"), it.fechaModificacion)
-    }
+    dao.guardar(canciones.map {
+        CancionEntity(it.id, it.titulo, it.artistas.joinToString (";"), it.fechaModificacion)
+    })
+
+    return canciones
 }
 
 fun reproduccion (context: Context, cancion: Cancion){
@@ -214,7 +198,6 @@ fun reproduccion (context: Context, cancion: Cancion){
         reproducir?.release()
         reproducir = MediaPlayer.create(context, uri)
         reproducir?.start()
-        leerArtistas(context, uri)
         idActual = cancion.id
     } else {
         if (reproducir?.isPlaying == true){
@@ -230,6 +213,6 @@ fun leerArtistas(context: Context, uri: Uri): List<String> {
         val metadata = TagLib.getMetadata(archivo.dup().detachFd())
         val artistas = metadata?.propertyMap?.get("ARTIST")
 
-        artistas?.toList()
+        artistas?.flatMap { it.split(";") }?.map { it.trim () }?.filter { it.isNotEmpty() }
     }?:emptyList()
 }
