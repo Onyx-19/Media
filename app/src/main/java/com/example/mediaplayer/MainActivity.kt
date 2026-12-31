@@ -38,10 +38,12 @@ import androidx.compose.ui.unit.dp
 import com.example.mediaplayer.data.AppDataBase
 import com.example.mediaplayer.data.Cancion
 import com.example.mediaplayer.data.CancionEntity
+import com.example.mediaplayer.data.Etiquetas
 import com.example.mediaplayer.ui.theme.MediaPlayerTheme
 import com.kyant.taglib.TagLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.collections.emptyList
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -162,14 +164,26 @@ fun leerCanciones(context: Context, guardadas: Map<Long, CancionEntity>): List<C
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
             )
             val fechaModificacion = cursor.getLong(2)
-
-            val artistas = if (anterior != null && anterior.fechaModificacion == fechaModificacion ) {
-                anterior.artistas.split(";").filter { it.isNotEmpty() }
+            val etiquetas = if (anterior != null && anterior.fechaModificacion == fechaModificacion ) {
+                Etiquetas(
+                    artistas = anterior.artistas.split(";").filter { it.isNotEmpty() },
+                    generos = anterior.generos.split(";").filter { it.isNotEmpty() },
+                    album = anterior.album,
+                    pista = anterior.pista
+                )
             } else {
-                leerArtistas(context, uri)
+                leerEtiquetas(context, uri)
             }
 
-            val cancion = Cancion (id, titulo, artistas, fechaModificacion)
+            val cancion = Cancion (
+                id,
+                titulo,
+                etiquetas.artistas,
+                etiquetas.generos,
+                etiquetas.album,
+                fechaModificacion,
+                etiquetas.pista
+            )
             canciones.add(cancion)
         }
     }
@@ -183,7 +197,15 @@ suspend fun cargaCanciones (context: Context): List<Cancion> {
     val canciones = leerCanciones(context, guardadas)
 
     dao.guardar(canciones.map {
-        CancionEntity(it.id, it.titulo, it.artistas.joinToString (";"), it.fechaModificacion)
+        CancionEntity(
+            id = it.id,
+            titulo = it.titulo,
+            artistas = it.artistas.joinToString (";"),
+            generos = it.generos.joinToString ( ";" ),
+            album = it.album,
+            fechaModificacion = it.fechaModificacion,
+            pista = it.pista,
+        )
     })
 
     return canciones
@@ -208,11 +230,21 @@ fun reproduccion (context: Context, cancion: Cancion){
     }
 }
 
-fun leerArtistas(context: Context, uri: Uri): List<String> {
+fun leerEtiquetas(context: Context, uri: Uri): Etiquetas {
     return context.contentResolver.openFileDescriptor(uri, "r")?.use { archivo ->
         val metadata = TagLib.getMetadata(archivo.dup().detachFd())
         val artistas = metadata?.propertyMap?.get("ARTIST")
+        val generos = metadata?.propertyMap?.get("GENRE")
+        val album = metadata?.propertyMap?.get("ALBUM")
+        val pista = metadata?.propertyMap?.get("TRACKNUMBER")
 
-        artistas?.flatMap { it.split(";") }?.map { it.trim () }?.filter { it.isNotEmpty() }
-    }?:emptyList()
+        Etiquetas(
+            artistas?.flatMap { it.split(";") }?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?: emptyList(),
+            generos?.flatMap { it.split(";") }?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?: emptyList(),
+            album?.firstOrNull() ?: "",
+            pista?.firstOrNull()?.substringBefore("/")?.toIntOrNull() ?: 0
+        )
+    }?: Etiquetas(emptyList(),emptyList(), "", 0 )
 }
