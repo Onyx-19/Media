@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -95,10 +96,9 @@ fun PantallaPermiso (modifier: Modifier = Modifier){
             if (lista == null) {
                 Text("Cargando temas")
             } else {
-                ListaCanciones(lista)
+                PantallaGeneros(lista)
             }
-
-        }else {
+        } else {
             Text ("Falta el permiso de audio")
             Button(onClick = {
                 solicitar.launch(permiso)
@@ -140,6 +140,34 @@ fun ListaCanciones(canciones: List<Cancion>) {
                 )
             }
         }
+    }
+}
+
+@Composable
+fun ListaGeneros (canciones: List<Cancion>, alElegir: (String) -> Unit) {
+    val generos = canciones.flatMap { it.generos }.distinct().sorted()
+    LazyColumn {
+        items(generos) { genero ->
+            Text(
+                genero,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable{ alElegir(genero) }
+                    .padding(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun PantallaGeneros (canciones: List<Cancion>) {
+    var generoElegido by remember { mutableStateOf<String?> (null) }
+
+    if (generoElegido == null ) {
+        ListaGeneros(canciones) { genero -> generoElegido = genero}
+    } else {
+        BackHandler() {generoElegido = null }
+        ListaCanciones(canciones.filter{ generoElegido in it.generos } )
     }
 }
 
@@ -208,7 +236,7 @@ suspend fun cargaCanciones (context: Context): List<Cancion> {
         )
     })
 
-    return canciones
+    return canciones.sortedWith ( compareBy <Cancion> ( { it.album }, { it.pista } ))
 }
 
 fun reproduccion (context: Context, cancion: Cancion){
